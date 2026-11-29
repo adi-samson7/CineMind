@@ -1,0 +1,23 @@
+# Optional PostgreSQL with pgvector. SQLite needs none of this.
+#   docker compose up -d
+#   then in .env: DATABASE_URL=postgresql+psycopg://cinemind:cinemind@127.0.0.1:5433/cinemind
+# The credentials are for local development only; the port is bound to localhost.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: cinemind
+      POSTGRES_PASSWORD: cinemind
+      POSTGRES_DB: cinemind
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - cinemind-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinemind"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  cinemind-pg:

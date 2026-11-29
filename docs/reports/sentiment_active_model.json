@@ -1,0 +1,103 @@
+{
+  "model": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+  "backend": "transformer",
+  "sst5_test": {
+    "five_class": {
+      "samples": 2210,
+      "accuracy": 0.4606,
+      "macro_precision": 0.4794,
+      "macro_recall": 0.4579,
+      "macro_f1": 0.4612,
+      "confusion_matrix": [
+        [
+          124,
+          116,
+          34,
+          5,
+          0
+        ],
+        [
+          120,
+          334,
+          153,
+          23,
+          3
+        ],
+        [
+          22,
+          140,
+          176,
+          39,
+          12
+        ],
+        [
+          8,
+          53,
+          175,
+          179,
+          95
+        ],
+        [
+          1,
+          13,
+          63,
+          117,
+          205
+        ]
+      ],
+      "labels": [
+        "very_negative",
+        "negative",
+        "mixed",
+        "positive",
+        "very_positive"
+      ],
+      "within_one_class": 0.8928
+    },
+    "polarity": {
+      "samples": 1821,
+      "accuracy": 0.871,
+      "macro_precision": 0.8734,
+      "macro_recall": 0.8709,
+      "macro_f1": 0.8707
+    }
+  },
+  "aspects": {
+    "extraction": {
+      "sentences": 48,
+      "precision": 0.9783,
+      "recall": 0.8654,
+      "f1": 0.9184
+    },
+    "sentiment": {
+      "samples": 45,
+      "accuracy": 0.9333,
+      "macro_precision": 0.8571,
+      "macro_recall": 0.8599,
+      "macro_f1": 0.8571,
+      "confusion_matrix": [
+        [
+          19,
+          0,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ],
+        [
+          1,
+          1,
+          21
+        ]
+      ],
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ]
+    }
+  },
+  "notes": "SST-5 is public movie-review data. The aspect set is a small author-annotated sample and only indicative."
+}

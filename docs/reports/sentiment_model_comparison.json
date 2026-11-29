@@ -1,0 +1,107 @@
+{
+  "dataset": "SST-5 test split (SetFit/sst5) and the project's 48-sentence aspect set",
+  "models": [
+    {
+      "model": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.4606,
+      "five_class_macro_f1": 0.4612,
+      "within_one_class": 0.8928,
+      "polarity_accuracy": 0.871,
+      "polarity_macro_f1": 0.8707,
+      "aspect_sentiment_accuracy": 0.9333,
+      "aspect_sentiment_macro_f1": 0.8571,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    },
+    {
+      "model": "nlptown/bert-base-multilingual-uncased-sentiment",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.424,
+      "five_class_macro_f1": 0.4203,
+      "within_one_class": 0.8339,
+      "polarity_accuracy": 0.8347,
+      "polarity_macro_f1": 0.8344,
+      "aspect_sentiment_accuracy": 0.8222,
+      "aspect_sentiment_macro_f1": 0.6685,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    },
+    {
+      "model": "tfidf-logreg-sst5",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.414,
+      "five_class_macro_f1": 0.4095,
+      "within_one_class": 0.824,
+      "polarity_accuracy": 0.8292,
+      "polarity_macro_f1": 0.8291,
+      "aspect_sentiment_accuracy": 0.6444,
+      "aspect_sentiment_macro_f1": 0.5462,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    },
+    {
+      "model": "tabularisai/multilingual-sentiment-analysis",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.3647,
+      "five_class_macro_f1": 0.3247,
+      "within_one_class": 0.7828,
+      "polarity_accuracy": 0.7825,
+      "polarity_macro_f1": 0.7796,
+      "aspect_sentiment_accuracy": 0.8222,
+      "aspect_sentiment_macro_f1": 0.7167,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    },
+    {
+      "model": "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.3688,
+      "five_class_macro_f1": 0.2843,
+      "within_one_class": 0.7543,
+      "polarity_accuracy": 0.7122,
+      "polarity_macro_f1": 0.7094,
+      "aspect_sentiment_accuracy": 0.4444,
+      "aspect_sentiment_macro_f1": 0.441,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    },
+    {
+      "model": "distilbert/distilbert-base-uncased-finetuned-sst-2-english",
+      "sst5_samples": 2210,
+      "five_class_accuracy": 0.2995,
+      "five_class_macro_f1": 0.1954,
+      "within_one_class": 0.7756,
+      "polarity_accuracy": 0.9226,
+      "polarity_macro_f1": 0.9225,
+      "aspect_sentiment_accuracy": 0.9111,
+      "aspect_sentiment_macro_f1": 0.6278,
+      "aspect_extraction": {
+        "sentences": 48,
+        "precision": 0.9783,
+        "recall": 0.8654,
+        "f1": 0.9184
+      }
+    }
+  ]
+}

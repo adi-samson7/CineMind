@@ -1,0 +1,6 @@
+# Optional transformer stack (CPU build of PyTorch on Windows by default).
+torch>=2.5
+transformers>=4.48,<6
+sentence-transformers>=3.4,<7
+sentencepiece>=0.2
+protobuf>=5
