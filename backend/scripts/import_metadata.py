@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 
 from app.database.session import session_scope
 from app.models.metadata import Title
+from app.services.artwork_service import ArtworkService
 from app.services.metadata_service import MetadataService
 
 
@@ -41,14 +42,15 @@ def main() -> int:
             for warning in warnings:
                 print("  warning:", warning)
             return 0 if titles else 1
-        if not settings.tmdb_configured:
-            print("TMDB is not configured. Series come from TVmaze.")
+        if not settings.tmdb_metadata_enabled:
+            print("TMDB is not the metadata provider. Series come from TVmaze.")
             if not (settings.wikidata_enabled and settings.wikimedia_contact):
                 print("Movies are skipped: set WIKIMEDIA_CONTACT, or TMDB credentials, in .env "
                       "(see docs/DATA_PROVIDERS.md).")
         movies = 0 if args.type == "tv" else args.movies
         shows = 0 if args.type == "movie" else args.shows
         stats = service.preload(movies, shows, progress=lambda m: print(m, flush=True))
+        ArtworkService(db).sync(progress=lambda m: print(m, flush=True))
         total = db.scalar(select(func.count(Title.id)))
         print(f"Imported {stats['movies']} movies and {stats['tv']} series. "
               f"Catalogue: {total} titles.")

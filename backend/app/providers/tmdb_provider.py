@@ -64,10 +64,11 @@ class TMDBProvider(MetadataProvider):
         self._genres: dict[str, dict[int, str]] = {}
 
     def is_configured(self) -> bool:
-        return get_settings().tmdb_configured
+        """Whether TMDB acts as a metadata provider (not needed for posters)."""
+        return get_settings().tmdb_metadata_enabled
 
     async def _get(self, path: str, params: dict | None = None, **kwargs):
-        if not self.is_configured():
+        if not get_settings().tmdb_configured:
             raise ProviderNotConfigured("TMDB API credentials are not configured.")
         return await self.client.get_json(path, params, **kwargs)
 
@@ -139,6 +140,29 @@ class TMDBProvider(MetadataProvider):
         data = await self._get(f"/find/{imdb_id}", {"external_source": "imdb_id"})
         results = data.get(f"{media_type}_results") or []
         return str(results[0]["id"]) if results else None
+
+    async def artwork(
+        self, media_type: str, tmdb_id: str | None, imdb_id: str | None
+    ) -> tuple[str | None, str | None]:
+        """Poster and backdrop URLs only; no other TMDB content is returned."""
+        found: dict | None = None
+        if tmdb_id:
+            try:
+                found = await self._get(f"/{media_type}/{int(tmdb_id)}", ttl=timedelta(days=7))
+            except ProviderNotFound:
+                found = None
+        if found is None and imdb_id:
+            data = await self._get(
+                f"/find/{imdb_id}", {"external_source": "imdb_id"}, ttl=timedelta(days=7)
+            )
+            results = data.get(f"{media_type}_results") or []
+            found = results[0] if results else None
+        if not found or found.get("adult"):
+            return None, None
+        return (
+            self._image(found.get("poster_path"), "w500"),
+            self._image(found.get("backdrop_path"), "w1280"),
+        )
 
     # -- details ---------------------------------------------------------------
 

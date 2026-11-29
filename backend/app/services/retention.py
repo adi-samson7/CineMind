@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.database.base import utcnow
 from app.models.infra import ApiCacheEntry
-from app.models.metadata import Title, TitleStreaming
+from app.models.metadata import Title, TitleArtwork, TitleStreaming
 from app.models.sentiment import ExternalReview
 from app.providers.provider_factory import get_providers
 from app.services.metadata_service import MetadataService
@@ -54,6 +54,7 @@ def enforce_retention(db: Session) -> dict[str, int]:
             ExternalReview.source == "tmdb", ExternalReview.fetched_at < now - MAX_AGE
         )
     ).rowcount
+    db.execute(delete(TitleArtwork).where(TitleArtwork.checked_at < now - MAX_AGE))
     db.commit()
 
     last_seen = func.coalesce(Title.updated_at, Title.created_at)

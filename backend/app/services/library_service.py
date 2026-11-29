@@ -144,7 +144,7 @@ class LibraryService:
             "id": row.id, "name": row.name, "description": row.description,
             "count": len(ids), "updated_at": row.updated_at,
             "posters": [
-                title_presenter.thumbnail(titles[i].poster_url) for i in ids[:4] if i in titles
+                title_presenter.thumbnail(titles[i].display_poster_url) for i in ids[:4] if i in titles
             ],
         }
         if with_items:

@@ -57,17 +57,26 @@ THEMES: tuple[Theme, ...] = (
 )
 
 
+def _theme_positions(catalog: Catalog, theme: Theme) -> frozenset[int]:
+    """Membership does not depend on the user, so it is worked out once per index."""
+    key = f"theme:{theme.id}"
+    if key not in catalog.cache:
+        found = []
+        for position, item in enumerate(catalog.items):
+            scores = catalog.trait_scores(position)
+
+            def has(*traits, _scores=scores):
+                return any(_scores.get(t, 0) >= PRESENT for t in traits)
+
+            if theme.test(item, has, catalog.popularity[position]):
+                found.append(position)
+        catalog.cache[key] = frozenset(found)
+    return catalog.cache[key]
+
+
 def members(catalog: Catalog, theme: Theme, candidates: list[int]) -> list[int]:
-    out = []
-    for position in candidates:
-        scores = catalog.trait_scores(position)
-
-        def has(*traits, _scores=scores):
-            return any(_scores.get(t, 0) >= PRESENT for t in traits)
-
-        if theme.test(catalog.items[position], has, catalog.popularity[position]):
-            out.append(position)
-    return out
+    matching = _theme_positions(catalog, theme)
+    return [p for p in candidates if p in matching]
 
 
 def build_collections(

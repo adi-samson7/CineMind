@@ -27,9 +27,18 @@ use). In development the first non-guest account is the administrator.
 
 | Configuration in `.env` | Series | Movies | Posters | Audience ratings | Provider reviews and streaming |
 |---|---|---|---|---|---|
-| Nothing | TVmaze | none | series only | series only | none |
-| `WIKIMEDIA_CONTACT` | TVmaze | Wikidata + Wikipedia | series only | series only | none |
-| TMDB credentials (see warning) | TMDB | TMDB | yes | yes | yes |
+| Nothing | TVmaze | none | series (TVmaze) | series only | none |
+| `WIKIMEDIA_CONTACT` | TVmaze | Wikidata + Wikipedia | series (TVmaze), few movies (Wikidata) | series only | none |
+| plus TMDB key, `TMDB_MODE=posters` (default) | TVmaze | Wikidata + Wikipedia | TMDB, else TVmaze or Wikidata | series only | none |
+| TMDB key, `TMDB_MODE=full` | TMDB | TMDB | TMDB | yes | yes |
+
+In posters mode only image links are taken from TMDB. They are fetched in the
+background, or on demand with `python run.py script sync_posters`. TMDB's terms
+(see the note above) are not limited to training, so this mode does not remove the
+need for their permission.
+
+A downloaded Kaggle `movies_metadata.csv` can also be imported; see
+[data providers](docs/DATA_PROVIDERS.md). Its data originates from TMDB.
 
 ## What it does
 
@@ -71,10 +80,10 @@ use). In development the first non-guest account is the administrator.
 
 ## Known limitations
 
-* Without TMDB there are no movie posters, movie ratings, provider reviews,
-  trailers or streaming data. The TMDB code path is tested with mocked responses
-  only; it has not been run against the live service.
-* Wikidata movies have no posters, ratings or reviews.
+* Without TMDB in full mode there are no movie ratings, provider reviews,
+  trailers or streaming data. Full mode is tested with mocked responses only.
+* Without a TMDB key almost no movies have posters. Wikidata movies have no
+  ratings or reviews.
 * Collaborative filtering stays off until five accounts have five or more liked
   titles each, and no offline ranking evaluation exists on real usage yet.
 * Match percentages are uncalibrated estimates until 30 recommended titles have

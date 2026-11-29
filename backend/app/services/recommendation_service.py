@@ -223,11 +223,12 @@ class RecommendationService:
                 )
                 if only_saved:
                     excluded.discard(title_id)
+        today = date.today()
         return [
             position for position, item in enumerate(context.catalog.items)
             if item.id not in excluded
             and (media_type is None or item.media_type == media_type)
-            and (item.release_date is None or item.release_date <= date.today())
+            and (item.release_date is None or item.release_date <= today)
         ]
 
     def not_rejected(self, positions: list[int]) -> list[int]:

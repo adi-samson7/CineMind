@@ -31,6 +31,7 @@ def _preload(db: Session, payload: dict) -> dict:
 
     options = PreloadPayload(**payload)
     stats = MetadataService(db).preload(options.movies, options.shows)
+    _sync_artwork(db, {})
     _artifacts(db, {})
     return stats
 
@@ -61,6 +62,12 @@ def _refresh_tracked(db: Session, payload: dict) -> dict:
         if refreshed >= 40:
             break
     return {"refreshed": refreshed}
+
+
+def _sync_artwork(db: Session, payload: dict) -> dict:
+    from app.services.artwork_service import ArtworkService
+
+    return ArtworkService(db).sync()
 
 
 def _artifacts(db: Session, payload: dict) -> dict:
@@ -115,6 +122,7 @@ def _cleanup(db: Session, payload: dict) -> dict:
 
 JOB_TYPES: dict[str, Callable[[Session, dict], dict]] = {
     "preload_catalog": _preload,
+    "sync_artwork": _sync_artwork,
     "sync_lists": _sync_lists,
     "refresh_tracked": _refresh_tracked,
     "build_ml_artifacts": _artifacts,

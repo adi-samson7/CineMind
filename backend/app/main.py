@@ -41,16 +41,16 @@ async def lifespan(app: FastAPI):
     settings.resolve_secret_key()
     if not inspect(get_engine()).has_table("users"):
         raise RuntimeError("Database is not initialised. Run: python run.py setup")
-    if not settings.tmdb_configured:
+    if not settings.tmdb_metadata_enabled:
         movies = (
             "movie data comes from Wikidata" if settings.wikimedia_contact
             else "no new movie data can be fetched"
         )
         logger.warning(
-            "TMDB is not configured: %s, and there are no provider reviews or streaming "
-            "data. Add TMDB credentials to .env.", movies,
+            "TMDB is not the metadata provider: %s, and there are no provider reviews or "
+            "streaming data.", movies,
         )
-    else:
+    if settings.tmdb_configured:
         logger.warning(
             "TMDB API terms (section 1.C) restrict using TMDB content with machine-learning "
             "applications. Make sure you have TMDB's permission: see docs/DATA_PROVIDERS.md."

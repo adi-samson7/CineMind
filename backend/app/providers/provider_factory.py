@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.core.config import get_settings
 from app.providers.base import MetadataProvider
 from app.providers.omdb_provider import OMDbProvider
 from app.providers.tmdb_provider import TMDBProvider
@@ -9,7 +10,7 @@ from app.providers.tvmaze_provider import TVMazeProvider
 from app.providers.wikidata_provider import WikidataProvider
 
 # Higher values win when two providers describe the same title.
-PROVIDER_PRIORITY = {"tmdb": 3, "tvmaze": 2, "wikidata": 1, "omdb": 0}
+PROVIDER_PRIORITY = {"tmdb": 3, "tvmaze": 2, "wikidata": 1, "omdb": 0, "kaggle": 0}
 
 
 class ProviderFactory:
@@ -36,11 +37,14 @@ class ProviderFactory:
         out = []
         for provider in (self.tmdb, self.tvmaze, self.wikidata, self.omdb):
             client = provider.client
+            label, configured = provider.label, provider.is_configured()
+            if provider is self.tmdb and not configured and get_settings().tmdb_configured:
+                label, configured = f"{label} (posters only)", True
             out.append(
                 {
                     "name": provider.name,
-                    "label": provider.label,
-                    "configured": provider.is_configured(),
+                    "label": label,
+                    "configured": configured,
                     "requires_key": getattr(provider, "requires_key", False),
                     "media_types": list(provider.media_types),
                     "attribution": provider.attribution,

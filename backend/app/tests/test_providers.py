@@ -174,6 +174,7 @@ def tmdb_handler(request):
 @pytest.fixture
 def tmdb(monkeypatch):
     monkeypatch.setattr(get_settings(), "tmdb_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "tmdb_mode", "full")
     factory = ProviderFactory()
     factory.tmdb = TMDBProvider(client_for(tmdb_handler, "tmdb"))
     set_providers(factory)
@@ -343,6 +344,7 @@ def test_app_works_without_any_provider(user_client, titles):
 
 def test_provider_outage_keeps_cached_details(user_client, db, titles, monkeypatch):
     monkeypatch.setattr(get_settings(), "tmdb_api_key", "test-key")
+    monkeypatch.setattr(get_settings(), "tmdb_mode", "full")
     factory = ProviderFactory()
     factory.tmdb = TMDBProvider(client_for(
         lambda r: httpx.Response(503), "tmdb", max_retries=0))

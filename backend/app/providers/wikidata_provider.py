@@ -1,7 +1,7 @@
 """Keyless movie metadata from Wikidata (CC0) and Wikipedia intros (CC BY-SA).
 
-Used when TMDB is not configured. Wikidata supplies no audience ratings, posters
-or reviews, so those fields stay empty. Popularity is the number of Wikipedia
+Used unless TMDB is the metadata provider. Wikidata supplies no audience ratings
+or reviews, and posters for only the few films with a freely licensed one. Popularity is the number of Wikipedia
 language editions that cover the film, and is labelled as such.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import re
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from app.core.config import get_settings
 from app.providers.base import MetadataProvider
@@ -192,6 +193,12 @@ class WikidataProvider(MetadataProvider):
             merged.update(response.get("entities", {}))
         return merged
 
+    async def posters(self, ids: list[str]) -> dict[str, str]:
+        """Film posters hosted on Wikimedia Commons, for the few films that have one."""
+        entities = await self._entities(ids)
+        found = {qid: _poster_url(entity) for qid, entity in entities.items()}
+        return {qid: url for qid, url in found.items() if url and qid in ids}
+
     async def _labels(self, ids: list[str]) -> dict[str, dict]:
         """English labels plus ISO country/language codes for referenced entities."""
         out: dict[str, dict] = {}
@@ -296,6 +303,7 @@ class WikidataProvider(MetadataProvider):
             runtime=next((d for d in durations if d), None),
             popularity=float(len(entity.get("sitelinks", {}))),
             popularity_source="wikidata_sitelinks",
+            poster_url=_poster_url(entity),
             countries=[
                 c for c in (labels.get(i, {}).get("country")
                             for i in _item_ids(entity, "P495")[:4]) if c
@@ -333,6 +341,14 @@ class WikidataProvider(MetadataProvider):
             if value:
                 title.external_ids[provider] = value
         return title
+
+
+def _poster_url(entity: dict) -> str | None:
+    """P3383 is "film poster"; the general image property is often not a poster."""
+    name = next((v for v in _values(entity, "P3383") if isinstance(v, str)), None)
+    if not name:
+        return None
+    return f"https://commons.wikimedia.org/wiki/Special:FilePath/{quote(name)}?width=500"
 
 
 def _text(values: dict) -> str:

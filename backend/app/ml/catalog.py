@@ -10,13 +10,14 @@ import logging
 import threading
 import time
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.database.base import utcnow
+from app.database.session import session_scope
 from app.database.vector_store import sync_vectors
 from app.ml import embeddings as emb
 from app.ml.features import FeatureSpace, TitleRecord
@@ -35,6 +36,9 @@ from app.providers.metadata_normalizer import CANONICAL_GENRES
 logger = logging.getLogger(__name__)
 WRITER_JOBS = {"Writer", "Screenplay", "Story", "Novel"}
 MIN_REBUILD_SECONDS = 20.0
+MIN_VOTE_PRIOR = 100.0
+# From this size a rebuild takes long enough to run behind the previous index.
+BACKGROUND_REBUILD_SIZE = 5000
 
 
 def load_records(db: Session) -> list[TitleRecord]:
@@ -137,7 +141,8 @@ def quality_scores(items: list[TitleRecord], popularity: np.ndarray) -> np.ndarr
     ratings = [i.vote_average for i in items if i.vote_average]
     votes = [i.vote_count for i in items if i.vote_count]
     mean = float(np.mean(ratings)) if ratings else 6.5
-    prior = float(np.median(votes)) if votes else 100.0
+    # The floor stops a handful of votes outranking widely rated films in large catalogues.
+    prior = max(float(np.median(votes)), MIN_VOTE_PRIOR) if votes else MIN_VOTE_PRIOR
     result = np.zeros(len(items))
     for index, item in enumerate(items):
         if item.vote_average:
@@ -162,6 +167,7 @@ class Catalog:
     embedder: object
     signature: tuple = ()
     built_at: float = 0.0
+    cache: dict = field(default_factory=dict)  # derived values, valid for this build
 
     def __len__(self) -> int:
         return len(self.items)
@@ -171,8 +177,15 @@ class Catalog:
         return None if position is None else self.items[position]
 
     def trait_scores(self, position: int) -> dict[str, float]:
-        row = self.traits[position]
-        return {TRAIT_IDS[i]: float(row[i]) for i in np.flatnonzero(row)}
+        """Treat the result as read-only: it is shared between callers."""
+        known = self.cache.setdefault("trait_scores", {})
+        scores = known.get(position)
+        if scores is None:
+            row = self.traits[position]
+            scores = known[position] = {
+                TRAIT_IDS[i]: float(row[i]) for i in np.flatnonzero(row)
+            }
+        return scores
 
 
 def assemble_catalog(
@@ -300,6 +313,7 @@ def _signature(db: Session) -> tuple:
 
 _lock = threading.RLock()
 _cache: Catalog | None = None
+_rebuilding = False
 
 
 def get_catalog(db: Session, *, require: int | None = None, force: bool = False) -> Catalog:
@@ -318,14 +332,46 @@ def get_catalog(db: Session, *, require: int | None = None, force: bool = False)
             recently = time.monotonic() - current.built_at < MIN_REBUILD_SECONDS
             if not missing and (current.signature == signature or (same_count and recently)):
                 return current
-        items = load_records(db)
-        embedder = emb.get_embedder(lambda: [emb.title_text(i) for i in items])
-        vectors, hashes = _embeddings(db, items, embedder)
-        traits = _traits(db, items, embedder, vectors, hashes)
-        catalog = assemble_catalog(items, embedder, vectors, traits)
-        catalog.signature, catalog.built_at = _signature(db), time.monotonic()
-        _cache = catalog
-        return catalog
+            if not missing and len(current) >= BACKGROUND_REBUILD_SIZE:
+                _rebuild_in_background()
+                return current
+        _cache = _build(db)
+        return _cache
+
+
+def _build(db: Session) -> Catalog:
+    signature = _signature(db)  # taken first, so later changes trigger another build
+    items = load_records(db)
+    embedder = emb.get_embedder(lambda: [emb.title_text(i) for i in items])
+    vectors, hashes = _embeddings(db, items, embedder)
+    traits = _traits(db, items, embedder, vectors, hashes)
+    catalog = assemble_catalog(items, embedder, vectors, traits)
+    catalog.signature, catalog.built_at = signature, time.monotonic()
+    return catalog
+
+
+def _rebuild_in_background() -> None:
+    """Start one rebuild; callers keep using the previous index until it is ready."""
+    global _rebuilding
+    if _rebuilding:
+        return
+    _rebuilding = True
+    previous = _cache
+
+    def run() -> None:
+        global _cache, _rebuilding
+        try:
+            with session_scope() as db:
+                catalog = _build(db)
+            with _lock:
+                if _cache is previous:  # not invalidated or replaced meanwhile
+                    _cache = catalog
+        except Exception:
+            logger.warning("Background index rebuild failed.", exc_info=True)
+        finally:
+            _rebuilding = False
+
+    threading.Thread(target=run, name="catalog-rebuild", daemon=True).start()
 
 
 def invalidate_catalog() -> None:

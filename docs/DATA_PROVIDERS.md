@@ -31,9 +31,18 @@ analyses review text with a model. With TMDB enabled that appears to fall within
 CineMind enforces the six-month limit (expired cache is never served; stale records
 are refreshed or stripped). It cannot make the ML restriction go away.
 
-### If you have permission
+### Posters only (default)
 
-Set `TMDB_READ_ACCESS_TOKEN` (or `TMDB_API_KEY`) in `.env`. Provides lists,
+With a key set and `TMDB_MODE=posters`, CineMind looks each title up by its TMDB or
+IMDb id and stores the poster and backdrop links, nothing else. TMDB artwork is
+shown first; the TVmaze or Wikidata image is the fallback. Links are refreshed
+after 150 days and removed after 180. Images are loaded by the browser from
+`image.tmdb.org`. This keeps TMDB content out of the models, but §1.C also covers
+use "in connection with" an AI application, so it still needs TMDB's permission.
+
+### Full mode
+
+Set `TMDB_MODE=full` as well as a key. Provides lists,
 details, credits, seasons, keywords, videos, certifications, recommendations,
 similar titles, reviews and streaming availability.
 
@@ -62,9 +71,30 @@ without them. Set `WIKIMEDIA_CONTACT` to a URL or e-mail you are willing to send
 Wikimedia; the provider stays off otherwise.
 
 Supplies films, genres, directors, writers, cast, countries, languages, runtimes,
-dates and IMDb ids. No posters, audience ratings or reviews. Popularity is the
+dates and IMDb ids. Posters only where a freely licensed one is on Wikimedia
+Commons (each file has its own licence, shown on Commons). No audience ratings or
+reviews. Popularity is the
 number of Wikipedia language editions covering a film, and is labelled as such.
 Verification status: a live import of 500 requested films succeeded on 2026-11-29.
+
+## Kaggle movie dataset (optional, offline)
+
+`movies_metadata.csv` from Kaggle's "The Movies Dataset" adds about 45,000 films
+released up to 2017 (a few later entries are mostly unreleased titles):
+
+```bash
+python run.py script import_dataset ../movies_metadata.csv
+python run.py script sync_posters
+```
+
+Films already in the catalogue are not duplicated; only their empty fields are
+filled, and records from TMDB are left unchanged. Rows without a numeric id or a
+title, adult titles and repeated ids are dropped. Other missing values stay empty.
+The file has no cast, crew or keywords.
+
+**Its data comes from TMDB.** Treat TMDB's restrictions (above) as applying,
+whatever licence the download page states. The six-month cache limit is not
+enforced on imported rows. The file is not committed to the repository.
 
 ## OMDb (optional)
 

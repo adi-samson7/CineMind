@@ -26,6 +26,7 @@ class Scheduler:
     def schedule_due(self) -> None:
         refresh = timedelta(hours=get_settings().catalog_refresh_hours)
         periods = {
+            "sync_artwork": timedelta(hours=6),
             "sync_lists": refresh,
             "refresh_tracked": refresh,
             "analyze_sentiment": timedelta(hours=6),
@@ -46,13 +47,16 @@ class Scheduler:
     def warm_up(self) -> None:
         """Load models in the background so the first request does not wait for them."""
         from app.ml.catalog import get_catalog
+        from app.ml.collections import THEMES, members
         from app.ml.sentiment.classifier import get_classifier
 
         try:
             with session_scope() as db:
                 if not db.scalar(select(func.count(Title.id))):
                     return
-                get_catalog(db)
+                catalog = get_catalog(db)
+                for theme in THEMES:  # the first home page would otherwise pay for this
+                    members(catalog, theme, [])
             get_classifier()
             logger.info("Recommendation and sentiment models are ready.")
         except Exception:

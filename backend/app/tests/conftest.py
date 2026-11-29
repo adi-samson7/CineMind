@@ -25,6 +25,7 @@ os.environ.update(
     BACKGROUND_JOBS_ENABLED="false",
     RATE_LIMIT_ENABLED="false",
     TMDB_API_KEY="",
+    TMDB_MODE="posters",
     TMDB_READ_ACCESS_TOKEN="",
     OMDB_API_KEY="",
     TVMAZE_ENABLED="false",

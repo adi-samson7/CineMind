@@ -33,6 +33,15 @@ htmlcov/
 *.bin
 *.pt
 *.tsv.gz
+# Downloaded datasets (Kaggle "The Movies Dataset" and archives)
+movies_metadata.csv
+credits.csv
+keywords.csv
+links.csv
+links_small.csv
+ratings.csv
+ratings_small.csv
+*.zip
 uploads/
 outbox/
 backups/

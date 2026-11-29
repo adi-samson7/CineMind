@@ -58,6 +58,9 @@ class Title(Base, TimestampMixin):
     detail_level: Mapped[str] = mapped_column(String(10), default="summary")  # summary | full
     details_fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
+    artwork: Mapped[TitleArtwork | None] = relationship(
+        uselist=False, cascade="all, delete-orphan", passive_deletes=True, lazy="selectin"
+    )
     movie: Mapped[Movie | None] = relationship(
         uselist=False, cascade="all, delete-orphan", passive_deletes=True
     )
@@ -88,6 +91,27 @@ class Title(Base, TimestampMixin):
     seasons: Mapped[list[Season]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True, order_by="Season.season_number"
     )
+
+
+    @property
+    def display_poster_url(self) -> str | None:
+        """TMDB artwork first, then whatever the metadata provider supplied."""
+        return (self.artwork and self.artwork.poster_url) or self.poster_url
+
+    @property
+    def display_backdrop_url(self) -> str | None:
+        return (self.artwork and self.artwork.backdrop_url) or self.backdrop_url
+
+
+class TitleArtwork(Base):
+    """TMDB image links, kept apart so the provider's own artwork stays as a fallback."""
+
+    __tablename__ = "title_artwork"
+
+    title_id: Mapped[int] = title_fk(primary_key=True)
+    poster_url: Mapped[str | None] = mapped_column(String(600))
+    backdrop_url: Mapped[str | None] = mapped_column(String(600))
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, index=True)
 
 
 class Movie(Base):

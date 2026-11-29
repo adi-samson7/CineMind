@@ -299,7 +299,7 @@ class SearchService:
             "titles": [
                 {"id": t.id, "title": t.title, "media_type": t.media_type,
                  "year": t.release_year,
-                 "poster_url": title_presenter.thumbnail(t.poster_url)}
+                 "poster_url": title_presenter.thumbnail(t.display_poster_url)}
                 for t in rows
             ],
             "people": [{"id": i, "name": n, "known_for": k} for i, n, k in people],

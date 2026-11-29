@@ -6,6 +6,7 @@ import os
 import secrets
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +48,8 @@ class Settings(BaseSettings):
 
     tmdb_read_access_token: str = ""
     tmdb_api_key: str = ""
+    # "posters": TMDB supplies artwork only. "full": TMDB is also the metadata provider.
+    tmdb_mode: Literal["posters", "full"] = "posters"
     tmdb_api_base_url: str = "https://api.themoviedb.org/3"
     tmdb_fallback_base_urls: str = "https://api.tmdb.org/3"
     tmdb_image_base_url: str = "https://image.tmdb.org/t/p"
@@ -127,6 +130,10 @@ class Settings(BaseSettings):
     @property
     def tmdb_configured(self) -> bool:
         return bool(self.tmdb_read_access_token or self.tmdb_api_key)
+
+    @property
+    def tmdb_metadata_enabled(self) -> bool:
+        return self.tmdb_configured and self.tmdb_mode == "full"
 
     @property
     def tmdb_base_urls(self) -> list[str]:

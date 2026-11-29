@@ -11,22 +11,40 @@ from app.ml.hybrid_recommender import Scored
 from app.ml.user_profile_builder import UserProfile
 
 
+def _membership(groups: list[set]) -> np.ndarray:
+    """One row per group, one column per distinct value."""
+    columns = {value: i for i, value in enumerate(set().union(*groups))}
+    matrix = np.zeros((len(groups), len(columns)))
+    for row, values in enumerate(groups):
+        matrix[row, [columns[v] for v in values]] = 1.0
+    return matrix
+
+
+def _same(values: list) -> np.ndarray:
+    """Pairs sharing a value; a missing value matches nothing."""
+    codes: dict = {}
+    array = np.array(
+        [-1 if v is None else codes.setdefault(v, len(codes)) for v in values], dtype=int
+    )
+    return (array[:, None] == array[None, :]) & (array[:, None] >= 0)
+
+
 def pairwise_similarity(catalog: Catalog, positions: list[int]) -> np.ndarray:
     """Similarity on meaning, genre, makers and origin, in [0, 1]."""
     items = [catalog.items[p] for p in positions]
     vectors = catalog.embeddings[positions]
     result = 0.4 * np.clip(vectors @ vectors.T, 0, 1)
-    for i, a in enumerate(items):
-        for j in range(i + 1, len(items)):
-            b = items[j]
-            union = set(a.genres) | set(b.genres)
-            value = 0.32 * (len(set(a.genres) & set(b.genres)) / len(union) if union else 0)
-            if set(a.directors + a.creators) & set(b.directors + b.creators):
-                value += 0.14
-            value += 0.07 * (a.language == b.language and a.language is not None)
-            value += 0.07 * (a.decade == b.decade and a.decade is not None)
-            result[i, j] += value
-            result[j, i] += value
+    genres = _membership([set(i.genres) for i in items])
+    shared = genres @ genres.T
+    size = genres.sum(axis=1)
+    union = size[:, None] + size[None, :] - shared
+    result = result + 0.32 * np.divide(
+        shared, union, out=np.zeros_like(shared), where=union > 0
+    )
+    makers = _membership([set(i.directors + i.creators) for i in items])
+    result += 0.14 * (makers @ makers.T > 0)
+    result += 0.07 * _same([i.language for i in items])
+    result += 0.07 * _same([i.decade for i in items])
     np.fill_diagonal(result, 1.0)
     return result
 

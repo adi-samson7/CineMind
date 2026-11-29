@@ -148,7 +148,7 @@ export function SentimentPanel({ titleId }: { titleId: number }) {
       <p className="rounded-xl border border-dashed border-line-strong p-5 text-sm text-muted">
         {data.status === "unavailable"
           ? data.reason
-          : "There are no analysable reviews yet. Provider reviews need TMDB credentials; you can also write a public review below."}
+          : "There are no analysable reviews yet. Provider reviews need TMDB in full mode; you can also write a public review below."}
       </p>
     );
   }

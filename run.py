@@ -264,7 +264,8 @@ def test(args) -> None:
 def e2e(args) -> None:
     """Start both servers against a temporary, seeded database and run Playwright."""
     python = require_setup()
-    api_port, web_port = 8765, 5765
+    api_port = int(os.environ.get("E2E_API_PORT", 8765))
+    web_port = int(os.environ.get("E2E_WEB_PORT", 5765))
     for port in (api_port, web_port):
         if not port_free(port):
             sys.exit(f"Port {port} is needed for browser tests.")

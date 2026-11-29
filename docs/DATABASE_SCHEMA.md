@@ -250,6 +250,17 @@ Unique: (title_id, season_number)
 
 Indexes: (title_id)
 
+### `title_artwork`
+
+| Column | Type | Notes |
+|---|---|---|
+| `title_id` | Integer | PK, → `titles.id` (CASCADE) |
+| `poster_url` | String |  |
+| `backdrop_url` | String |  |
+| `checked_at` | UTCDateTime | required |
+
+Indexes: (checked_at)
+
 ### `title_cast`
 
 | Column | Type | Notes |

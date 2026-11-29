@@ -181,7 +181,7 @@ export function FilterBar({ mediaType, chooseType }: { mediaType?: MediaType; ch
               </Field>
             </>
           ) : (
-            <Field label="Streaming provider" hint="Needs TMDB credentials.">
+            <Field label="Streaming provider" hint="Needs TMDB in full mode.">
               {(id) => <Select id={id} disabled options={[]} placeholder="No data" />}
             </Field>
           )}

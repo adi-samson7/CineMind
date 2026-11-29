@@ -40,8 +40,8 @@ def card_data(title: m.Title) -> dict:
         "original_title": title.original_title,
         "year": title.release_year,
         "release_date": title.release_date,
-        "poster_url": thumbnail(title.poster_url),
-        "backdrop_url": title.backdrop_url,
+        "poster_url": thumbnail(title.display_poster_url),
+        "backdrop_url": title.display_backdrop_url,
         "vote_average": title.vote_average,
         "vote_count": title.vote_count,
         "rating_source": title.rating_source,
@@ -101,7 +101,7 @@ def detail_data(db: Session, title: m.Title) -> dict:
         key=lambda v: (v.video_type != "Trailer", not v.official, v.id),
     )
     data = card_data(title) | {
-        "poster_url": title.poster_url,
+        "poster_url": title.display_poster_url,
         "overview": title.overview,
         "tagline": title.tagline,
         "countries": [
