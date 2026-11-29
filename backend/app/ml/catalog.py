@@ -6,7 +6,10 @@ text changes; the sparse feature matrix is rebuilt when the catalogue changes.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
+import os
+import pickle
 import threading
 import time
 from collections import defaultdict
@@ -16,6 +19,7 @@ import numpy as np
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.database.base import utcnow
 from app.database.session import session_scope
 from app.database.vector_store import sync_vectors
@@ -39,27 +43,31 @@ MIN_REBUILD_SECONDS = 20.0
 MIN_VOTE_PRIOR = 100.0
 # From this size a rebuild takes long enough to run behind the previous index.
 BACKGROUND_REBUILD_SIZE = 5000
+# Bump when the way the index is computed changes, so saved copies are discarded.
+SNAPSHOT_VERSION = 1
 
 
 def load_records(db: Session) -> list[TitleRecord]:
     records: dict[int, TitleRecord] = {}
+    t = m.Title
+    # Plain columns: building ORM objects for every title is several times slower.
     rows = db.execute(
-        select(m.Title, m.TVShow)
-        .outerjoin(m.TVShow, m.TVShow.title_id == m.Title.id)
-        .order_by(m.Title.id)
-        .execution_options(populate_existing=False)
+        select(t.id, t.media_type, t.title, t.overview, t.release_year, t.release_date,
+               t.original_language, t.runtime_minutes, t.popularity, t.popularity_source,
+               t.vote_average, t.vote_count, t.status, t.certification,
+               m.TVShow.number_of_seasons, m.TVShow.series_type)
+        .outerjoin(m.TVShow, m.TVShow.title_id == t.id)
+        .order_by(t.id)
     )
-    for title, show in rows:
-        records[title.id] = TitleRecord(
-            id=title.id, media_type=title.media_type, title=title.title,
-            overview=title.overview or "", year=title.release_year,
-            release_date=title.release_date, language=title.original_language,
-            runtime=title.runtime_minutes, popularity=title.popularity or 0.0,
-            popularity_source=title.popularity_source, vote_average=title.vote_average,
-            vote_count=title.vote_count, status=title.status,
-            certification=title.certification,
-            seasons=show.number_of_seasons if show else None,
-            series_type=show.series_type if show else None,
+    for (title_id, media, name, overview, year, released, language, runtime, popularity,
+         popularity_source, vote_average, vote_count, status, certification, seasons,
+         series_type) in rows:
+        records[title_id] = TitleRecord(
+            id=title_id, media_type=media, title=name, overview=overview or "", year=year,
+            release_date=released, language=language, runtime=runtime,
+            popularity=popularity or 0.0, popularity_source=popularity_source,
+            vote_average=vote_average, vote_count=vote_count, status=status,
+            certification=certification, seasons=seasons, series_type=series_type,
         )
 
     def pairs(statement):
@@ -335,8 +343,64 @@ def get_catalog(db: Session, *, require: int | None = None, force: bool = False)
             if not missing and len(current) >= BACKGROUND_REBUILD_SIZE:
                 _rebuild_in_background()
                 return current
+        if current is None and not force:
+            _cache = _load_snapshot(signature)
+            if _cache is not None and (require is None or require in _cache.index):
+                return _cache
         _cache = _build(db)
+        _save_snapshot(_cache)
         return _cache
+
+
+def _snapshot_path():
+    return get_settings().models_dir / "catalog-index.pkl"
+
+
+def _snapshot_key(signature: tuple) -> tuple:
+    settings = get_settings()
+    return (SNAPSHOT_VERSION, METHOD_VERSION, settings.sqlalchemy_url, signature,
+            settings.embedding_backend, settings.embedding_model)
+
+
+def _save_snapshot(catalog: Catalog) -> None:
+    """Keep a copy on disk so a restart does not rebuild the index from scratch."""
+    if len(catalog) < BACKGROUND_REBUILD_SIZE:
+        return
+    path = _snapshot_path()
+    temporary = path.with_suffix(".tmp")
+    try:
+        # A copy without the model: other threads may be using the live index.
+        stored = dataclasses.replace(catalog, embedder=None)
+        with temporary.open("wb") as handle:
+            pickle.dump({"key": _snapshot_key(catalog.signature),
+                         "embedder": catalog.embedder.name, "catalog": stored},
+                        handle, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(temporary, path)
+    except Exception:
+        logger.warning("Could not save the index snapshot.", exc_info=True)
+        temporary.unlink(missing_ok=True)
+
+
+def _load_snapshot(signature: tuple) -> Catalog | None:
+    path = _snapshot_path()
+    if not path.is_file():
+        return None
+    try:
+        # Written only by this application, inside its own data directory.
+        with path.open("rb") as handle:
+            saved = pickle.load(handle)  # noqa: S301
+    except Exception:
+        logger.warning("Index snapshot is unreadable; rebuilding.", exc_info=True)
+        return None
+    if saved.get("key") != _snapshot_key(signature):
+        return None
+    catalog = saved["catalog"]
+    embedder = emb.get_embedder(lambda: [emb.title_text(i) for i in catalog.items])
+    if embedder.name != saved["embedder"]:
+        return None
+    catalog.embedder, catalog.built_at = embedder, time.monotonic()
+    logger.info("Loaded the saved index of %d titles.", len(catalog))
+    return catalog
 
 
 def _build(db: Session) -> Catalog:
@@ -366,6 +430,7 @@ def _rebuild_in_background() -> None:
             with _lock:
                 if _cache is previous:  # not invalidated or replaced meanwhile
                     _cache = catalog
+            _save_snapshot(catalog)
         except Exception:
             logger.warning("Background index rebuild failed.", exc_info=True)
         finally:

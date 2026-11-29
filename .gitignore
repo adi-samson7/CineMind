@@ -42,6 +42,8 @@ links_small.csv
 ratings.csv
 ratings_small.csv
 *.zip
+movies dataset/
+*.pkl
 uploads/
 outbox/
 backups/

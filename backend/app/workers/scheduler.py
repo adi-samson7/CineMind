@@ -57,6 +57,7 @@ class Scheduler:
                 catalog = get_catalog(db)
                 for theme in THEMES:  # the first home page would otherwise pay for this
                     members(catalog, theme, [])
+                catalog.embedder.encode(["warm up"])  # loads the text model
             get_classifier()
             logger.info("Recommendation and sentiment models are ready.")
         except Exception:

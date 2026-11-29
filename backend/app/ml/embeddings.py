@@ -40,20 +40,48 @@ def normalise(vectors: np.ndarray) -> np.ndarray:
 class TransformerEmbedder:
     kind = "transformer"
 
-    def __init__(self, model_name: str):
-        from sentence_transformers import SentenceTransformer
-
-        try:  # prefer the local cache so startup works offline
-            self.model = SentenceTransformer(model_name, device="cpu", local_files_only=True)
-        except Exception:
-            self.model = SentenceTransformer(model_name, device="cpu")
+    def __init__(self, model_name: str, *, lazy: bool = False):
         self.name = model_name
+        self._model = None
+        self._load_lock = threading.Lock()
+        if not lazy:
+            self._load()
+
+    def _load(self):
+        with self._load_lock:
+            if self._model is None:
+                from sentence_transformers import SentenceTransformer
+
+                try:  # prefer the local cache so startup works offline
+                    self._model = SentenceTransformer(
+                        self.name, device="cpu", local_files_only=True
+                    )
+                except Exception:
+                    self._model = SentenceTransformer(self.name, device="cpu")
+        return self._model
+
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
 
     def encode(self, texts: list[str]) -> np.ndarray:
         return normalise(
-            self.model.encode(texts, batch_size=64, show_progress_bar=False,
-                              convert_to_numpy=True)
+            self._load().encode(texts, batch_size=64, show_progress_bar=False,
+                                convert_to_numpy=True)
         )
+
+
+def _available_locally(model_name: str) -> bool:
+    """Package installed and weights cached: loading can safely wait until needed."""
+    import importlib.util
+
+    if importlib.util.find_spec("sentence_transformers") is None:
+        return False
+    try:
+        from huggingface_hub import try_to_load_from_cache
+    except ImportError:
+        return False
+    return isinstance(try_to_load_from_cache(model_name, "config.json"), str)
 
 
 class LSAEmbedder:
@@ -107,7 +135,10 @@ def get_embedder(corpus_provider) -> TransformerEmbedder | LSAEmbedder:
         if backend != "lsa" and _transformer_error is None:
             if _transformer is None:
                 try:
-                    _transformer = TransformerEmbedder(settings.embedding_model)
+                    _transformer = TransformerEmbedder(
+                        settings.embedding_model,
+                        lazy=_available_locally(settings.embedding_model),
+                    )
                 except Exception as exc:  # missing package, model or network
                     _transformer_error = f"{type(exc).__name__}: {exc}"[:300]
                     logger.warning(

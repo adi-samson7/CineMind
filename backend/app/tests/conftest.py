@@ -5,8 +5,10 @@ Set ``TEST_DATABASE_URL`` to run the suite against PostgreSQL instead.
 
 from __future__ import annotations
 
+import atexit
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -14,6 +16,7 @@ import numpy as np
 import pytest
 
 _HOME = Path(tempfile.mkdtemp(prefix="cinemind-tests-"))
+atexit.register(shutil.rmtree, _HOME, ignore_errors=True)
 os.environ.update(
     CINEMIND_IGNORE_ENV_FILE="1",
     APP_ENV="test",

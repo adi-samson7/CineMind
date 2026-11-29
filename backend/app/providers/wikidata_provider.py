@@ -46,6 +46,8 @@ CREW_PROPERTIES = {
     "P86": ("Original Music Composer", "Sound"),
     "P344": ("Director of Photography", "Camera"),
 }
+IMDB_ID = re.compile(r"tt\d{7,10}")
+CAST_LIMIT = 15
 _SUBGENRE_NOISE = re.compile(r"\b(film|films|movie|cinema)\b")
 
 
@@ -133,6 +135,52 @@ class WikidataProvider(MetadataProvider):
             f"GROUP BY ?item ORDER BY DESC(?links) LIMIT {int(limit)}"
         )
         return [r["item"]["value"].rsplit("/", 1)[-1] for r in rows]
+
+    async def ids_released_in(self, year: int, min_links: int) -> list[str]:
+        """Films first released in ``year`` (up to today), most widely covered first."""
+        end = min(date(year + 1, 1, 1), date.today() + timedelta(days=1))
+        rows = await self._query(
+            "SELECT ?item (MAX(?l) AS ?links) WHERE { "
+            f"?item wdt:P31 wd:{FILM}; wdt:P577 ?d; wikibase:sitelinks ?l. "
+            f'FILTER(?d >= "{int(year)}-01-01T00:00:00Z"^^xsd:dateTime && '
+            f'?d < "{end}T00:00:00Z"^^xsd:dateTime && ?l >= {int(min_links)}) }} '
+            "GROUP BY ?item ORDER BY DESC(?links) LIMIT 3000"
+        )
+        return [r["item"]["value"].rsplit("/", 1)[-1] for r in rows]
+
+    async def credits_by_imdb(self, imdb_ids: list[str]) -> dict[str, dict]:
+        """Cast, crew and main subjects for films with these IMDb ids."""
+        wanted = [i for i in dict.fromkeys(imdb_ids) if IMDB_ID.fullmatch(i)]
+        if not wanted:
+            return {}
+        values = " ".join(f'"{i}"' for i in wanted)
+        props = " ".join(f"wdt:{p}" for p in (*CREW_PROPERTIES, "P161", "P921"))
+        rows = await self._query(
+            f"SELECT ?imdb ?film ?p ?v ?vLabel WHERE {{ VALUES ?imdb {{ {values} }} "
+            f"?film wdt:P345 ?imdb; wdt:P31 wd:{FILM}. VALUES ?p {{ {props} }} ?film ?p ?v. "
+            'SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". } }'
+        )
+        out: dict[str, dict] = {}
+        for row in rows:
+            ref = row["v"]["value"].rsplit("/", 1)[-1]
+            label = row.get("vLabel", {}).get("value", "")
+            if not label or label == ref or not ref.startswith("Q"):
+                continue  # unlabelled entity or a literal value
+            entry = out.setdefault(
+                row["imdb"]["value"],
+                {"film": row["film"]["value"].rsplit("/", 1)[-1],
+                 "cast": [], "crew": [], "subjects": []},
+            )
+            prop = row["p"]["value"].rsplit("/", 1)[-1]
+            if prop == "P161":
+                if len(entry["cast"]) < CAST_LIMIT and (ref, label) not in entry["cast"]:
+                    entry["cast"].append((ref, label))
+            elif prop == "P921":
+                entry["subjects"].append(label)
+            else:
+                job, department = CREW_PROPERTIES[prop]
+                entry["crew"].append((ref, label, job, department))
+        return out
 
     async def popular_catalog(self, limit: int) -> list[NormalizedTitle]:
         ids: list[str] = []

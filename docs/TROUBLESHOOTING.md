@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## Slow first start with a large catalogue
+
+The recommendation index is saved to `%LOCALAPPDATA%\CineMind\models\catalog-index.pkl`
+once the catalogue has more than 5,000 titles, and reused while the catalogue is
+unchanged (about a second instead of half a minute). The text model loads in the
+background afterwards, so the first plain-language search may take about 15 seconds.
+Deleting the file is always safe; it is rebuilt on the next start.
+
 ## Setup and start
 
 | Symptom | Fix |

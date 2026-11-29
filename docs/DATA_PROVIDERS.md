@@ -77,20 +77,37 @@ reviews. Popularity is the
 number of Wikipedia language editions covering a film, and is labelled as such.
 Verification status: a live import of 500 requested films succeeded on 2026-11-29.
 
+### Filling gaps (credits and newer films)
+
+```bash
+python run.py script enrich_catalog
+```
+
+* **Credits:** films with no cast or crew (such as those from the Kaggle file) get
+  directors, writers, composers, cinematographers, producers, up to 15 cast members
+  and main subjects, matched by IMDb id. Wikidata does not reliably record billing
+  order, so cast order is approximate.
+* **Newer films:** films released from 2018 to today with articles in at least
+  eight Wikipedia languages.
+
+Only missing data is added and nothing is duplicated, so the command can be run
+again. Posters and the recommendation index are updated at the end.
+
 ## Kaggle movie dataset (optional, offline)
 
 `movies_metadata.csv` from Kaggle's "The Movies Dataset" adds about 45,000 films
 released up to 2017 (a few later entries are mostly unreleased titles):
 
 ```bash
-python run.py script import_dataset ../movies_metadata.csv
+python run.py script import_dataset    # reads movies dataset/movies_metadata.csv
 python run.py script sync_posters
+python run.py script enrich_catalog    # cast and crew from Wikidata
 ```
 
 Films already in the catalogue are not duplicated; only their empty fields are
 filled, and records from TMDB are left unchanged. Rows without a numeric id or a
 title, adult titles and repeated ids are dropped. Other missing values stay empty.
-The file has no cast, crew or keywords.
+The file has no cast, crew or keywords; `enrich_catalog` adds them from Wikidata.
 
 **Its data comes from TMDB.** Treat TMDB's restrictions (above) as applying,
 whatever licence the download page states. The six-month cache limit is not
